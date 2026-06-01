@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title data-id="th-modified">RedRhino Secondary School | Cross-Device Portal</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <style>
+        :root {
+            --red: #E63946; --dark-red: #C1121F; --rhino-gray: #2B2D42;
+            --light-gray: #F8F9FA; --white: #FFFFFF; --gold: #F4A261;
+            --bright-gold: #E9C46A; --success: #2A9D8F; --info: #264653;
+            --shadow: 0 4px 16px rgba(0,0,0,0.1); --radius: 14px;
+            --sidebar-width: 260px; --transition: all 0.3s ease;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--light-gray); color: var(--rhino-gray);
+            line-height: 1.5; overflow-x: hidden; -webkit-tap-highlight-color: transparent;
+        }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes slideInRight { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes confetti { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 100% { transform: translateY(-600px) rotate(720deg); opacity: 0; } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(40px); } to { opacity: 1; transform: translateY(0); } }
+
+        .navbar {
+            background: rgba(255,255,255,0.97); padding: 0.8rem 1rem;
+            display: flex; justify-content: space-between; align-items: center;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06); position: sticky; top: 0; z-index: 1000;
+        }
+        .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 1.3rem; font-weight: 800; color: var(--dark-red); cursor: pointer; }
+        .nav-logo { width: 40px; height: 40px; background: linear-gradient(135deg, var(--dark-red), var(--red)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; color: white; animation: float 3s ease-in-out infinite; }
+        .nav-links { display: flex; gap: 0.5rem; align-items: center; }
+        .nav-link { text-decoration: none; color: var(--rhino-gray); font-weight: 600; font-size: 0.9rem; padding: 0.5rem 0.8rem; border-radius: 8px; cursor: pointer; }
+        .nav-link:hover { color: var(--dark-red); background: rgba(230,57,70,0.06); }
+        .btn-login-nav { background: linear-gradient(135deg, var(--dark-red), var(--red)); color: white !important; padding: 0.55rem 1.2rem !important; border-radius: 50px !important; font-weight: 700; }
+
+        .hamburger { display: none; flex-direction: column; gap: 5px; cursor: pointer; padding: 8px; background: none; border: none; z-index: 1100; }
+        .hamburger span { width: 26px; height: 3px; background: var(--rhino-gray); border-radius: 3px; transition: var(--transition); display: block; }
+        .hamburger.active span:nth-child(1) { transform: rotate(45deg) translate(5px,6px); }
+        .hamburger.active span:nth-child(2) { opacity: 0; }
+        .hamburger.active span:nth-child(3) { transform: rotate(-45deg) translate(5px,-6px); }
+        .mobile-menu-overlay, .sidebar-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1050; }
+        .mobile-menu-overlay.active, .sidebar-overlay.active { display: block; }
+        .mobile-menu { display: none; position: fixed; top: 0; right: -100%; width: 80%; max-width: 320px; height: 100%; background: white; z-index: 1060; padding: 5rem 1.5rem 2rem; gap: 0.3rem; box-shadow: -4px 0 20px rgba(0,0,0,0.15); transition: right 0.35s ease; flex-direction: column; }
+        .mobile-menu.active { right: 0; display: flex; }
+        .mobile-menu-close { position: absolute; top: 15px; right: 15px; background: #f0f0f0; border: none; width: 36px; height: 36px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
+
+        .btn { padding: 0.7rem 1.4rem; border: none; border-radius: 50px; font-size: 0.85rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: var(--transition); text-decoration: none; }
+        .btn:active { transform: scale(0.96); }
+        .btn-danger { background: linear-gradient(135deg, var(--dark-red), var(--red)); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-warning { background: var(--gold); color: var(--rhino-gray); }
+        .btn-primary { background: linear-gradient(135deg, var(--gold), var(--bright-gold)); color: var(--rhino-gray); }
+        .btn-outline { background: transparent; color: white; border: 2px solid rgba(255,255,255,0.5); }
+        .btn-sm { padding: 0.45rem 0.9rem; font-size: 0.78rem; }
+        .btn-xs { padding: 0.3rem 0.6rem; font-size: 0.7rem; border-radius: 6px; }
+        .btn-full { width: 100%; justify-content: center; }
+
+        .home-slider-section { position: relative; background: #1a1a2e; overflow: hidden; }
+        .home-slider { position: relative; width: 100%; height: 600px; overflow: hidden; }
+        .home-slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1s ease-in-out; display: flex; align-items: center; justify-content: center; }
+        .home-slide.active { opacity: 1; z-index: 1; }
+        .home-slide-content { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; padding: 2rem; gap: 3rem; }
+        .home-slide-text { flex: 1; max-width: 500px; color: white; z-index: 3; animation: slideUp 0.8s ease-out; }
+        .home-slide-text h2 { font-size: 2.5rem; font-weight: 900; margin-bottom: 1rem; background: linear-gradient(135deg, #fff, var(--bright-gold)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .home-slide-text p { font-size: 1.1rem; opacity: 0.9; margin-bottom: 1.5rem; line-height: 1.6; }
+        .home-slide-illustration { flex: 1; max-width: 500px; height: 350px; position: relative; z-index: 2; }
+
+        .scene-pupils { position: relative; width: 100%; height: 100%; }
+        .pupil-avatar { position: absolute; width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 2rem; animation: float 3s ease-in-out infinite; box-shadow: 0 8px 25px rgba(0,0,0,0.3); }
+        .pupil-avatar:nth-child(1) { top: 20%; left: 10%; background: linear-gradient(135deg, #FF6B6B, #ee5a24); animation-delay: 0s; }
+        .pupil-avatar:nth-child(2) { top: 10%; left: 40%; background: linear-gradient(135deg, #48dbfb, #0abde3); animation-delay: 0.5s; }
+        .pupil-avatar:nth-child(3) { top: 30%; right: 15%; background: linear-gradient(135deg, #f368e0, #be2edd); animation-delay: 1s; }
+        .pupil-avatar:nth-child(4) { bottom: 25%; left: 20%; background: linear-gradient(135deg, #ff9ff3, #f368e0); animation-delay: 0.3s; }
+        .pupil-avatar:nth-child(5) { bottom: 30%; right: 25%; background: linear-gradient(135deg, #54a0ff, #2e86de); animation-delay: 0.8s; }
+        .pupil-avatar:nth-child(6) { top: 50%; left: 50%; background: linear-gradient(135deg, #00d2d3, #01a3a4); animation-delay: 1.2s; transform: translate(-50%, -50%); }
+
+        .scene-books { position: relative; width: 100%; height: 100%; }
+        .book { position: absolute; width: 80px; height: 110px; border-radius: 5px 15px 15px 5px; animation: float 4s ease-in-out infinite; box-shadow: 0 10px 30px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; font-size: 2.5rem; }
+        .book:nth-child(1) { top: 15%; left: 15%; background: linear-gradient(135deg, #e74c3c, #c0392b); animation-delay: 0s; transform: rotate(-10deg); }
+        .book:nth-child(2) { top: 25%; left: 40%; background: linear-gradient(135deg, #3498db, #2980b9); animation-delay: 0.6s; transform: rotate(5deg); }
+        .book:nth-child(3) { top: 20%; right: 20%; background: linear-gradient(135deg, #2ecc71, #27ae60); animation-delay: 1.2s; transform: rotate(-5deg); }
+        .book:nth-child(4) { bottom: 25%; left: 25%; background: linear-gradient(135deg, #f39c12, #e67e22); animation-delay: 0.3s; transform: rotate(8deg); }
+        .book:nth-child(5) { bottom: 20%; right: 30%; background: linear-gradient(135deg, #9b59b6, #8e44ad); animation-delay: 0.9s; transform: rotate(-8deg); }
+        .book:nth-child(6) { top: 50%; left: 50%; background: linear-gradient(135deg, #1abc9c, #16a085); animation-delay: 1.5s; transform: translate(-50%, -50%) rotate(0deg); }
+
+        .scene-materials { position: relative; width: 100%; height: 100%; }
+        .material-icon { position: absolute; font-size: 3rem; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 5px 15px rgba(0,0,0,0.3)); }
+        .material-icon:nth-child(1) { top: 15%; left: 20%; animation-delay: 0s; }
+        .material-icon:nth-child(2) { top: 25%; right: 20%; animation-delay: 0.4s; }
+        .material-icon:nth-child(3) { top: 45%; left: 10%; animation-delay: 0.8s; }
+        .material-icon:nth-child(4) { top: 40%; right: 15%; animation-delay: 1.2s; }
+        .material-icon:nth-child(5) { bottom: 20%; left: 30%; animation-delay: 0.2s; }
+        .material-icon:nth-child(6) { bottom: 25%; right: 25%; animation-delay: 0.6s; }
+        .material-icon:nth-child(7) { top: 50%; left: 50%; font-size: 4rem; animation-delay: 1s; transform: translate(-50%, -50%); }
+
+        .scene-classroom { position: relative; width: 100%; height: 100%; }
+        .desk { position: absolute; width: 100px; height: 60px; background: linear-gradient(135deg, #8B7355, #6B4226); border-radius: 8px; animation: float 4s ease-in-out infinite; box-shadow: 0 5px 20px rgba(0,0,0,0.3); }
+        .desk:nth-child(1) { top: 20%; left: 10%; animation-delay: 0s; }
+        .desk:nth-child(2) { top: 20%; right: 15%; animation-delay: 0.5s; }
+        .desk:nth-child(3) { top: 50%; left: 5%; animation-delay: 1s; }
+        .desk:nth-child(4) { top: 50%; right: 10%; animation-delay: 1.5s; }
+        .chalkboard { position: absolute; top: 10%; left: 50%; transform: translateX(-50%); width: 180px; height: 100px; background: linear-gradient(135deg, #2d5016, #1a3a0a); border: 8px solid #8B7355; border-radius: 5px; display: flex; align-items: center; justify-content: center; font-size: 2rem; color: rgba(255,255,255,0.5); box-shadow: 0 5px 20px rgba(0,0,0,0.3); }
+
+        .scene-science { position: relative; width: 100%; height: 100%; }
+        .flask { position: absolute; font-size: 3.5rem; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 5px 15px rgba(0,0,0,0.3)); }
+        .flask:nth-child(1) { top: 20%; left: 20%; animation-delay: 0s; color: #e74c3c; }
+        .flask:nth-child(2) { top: 30%; right: 20%; animation-delay: 0.5s; color: #3498db; }
+        .flask:nth-child(3) { bottom: 30%; left: 25%; animation-delay: 1s; color: #2ecc71; }
+        .flask:nth-child(4) { bottom: 25%; right: 25%; animation-delay: 1.5s; color: #f39c12; }
+        .atom { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 100px; height: 100px; border: 3px solid rgba(255,255,255,0.3); border-radius: 50%; animation: spin 10s linear infinite; }
+        .atom::before { content: '⚛️'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 2rem; }
+
+        .particles { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+        .particle { position: absolute; width: 4px; height: 4px; background: rgba(255,255,255,0.5); border-radius: 50%; animation: confetti 8s linear infinite; }
+
+        .slider-nav { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; gap: 12px; }
+        .slider-nav-dot { width: 14px; height: 14px; border-radius: 50%; background: rgba(255,255,255,0.4); cursor: pointer; border: 2px solid rgba(255,255,255,0.6); transition: var(--transition); }
+        .slider-nav-dot.active { background: var(--bright-gold); border-color: var(--bright-gold); width: 40px; border-radius: 20px; }
+        .slider-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 10; background: rgba(255,255,255,0.15); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.3); color: white; width: 50px; height: 50px; border-radius: 50%; cursor: pointer; font-size: 1.3rem; display: flex; align-items: center; justify-content: center; }
+        .slider-arrow:hover { background: rgba(255,255,255,0.3); }
+        .slider-arrow.prev { left: 20px; } .slider-arrow.next { right: 20px; }
+
+        .stats-bar { display: flex; justify-content: center; gap: 3rem; flex-wrap: wrap; padding: 2rem; background: linear-gradient(135deg, var(--dark-red), #1a0a0a); color: white; }
+        .stat-number { font-size: 2.5rem; font-weight: 900; background: linear-gradient(135deg, var(--bright-gold), var(--gold)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+
+        .hero { background: linear-gradient(135deg, var(--dark-red), #1A0A0A 60%, var(--rhino-gray)); color: white; padding: 2rem 1.5rem; text-align: center; }
+        .hero-badge { display: inline-block; background: rgba(244,162,97,0.2); border: 1.5px solid var(--gold); color: var(--bright-gold); padding: 0.4rem 1rem; border-radius: 50px; font-weight: 700; font-size: 0.75rem; letter-spacing: 1.5px; margin-bottom: 0.5rem; }
+        .hero h1 { font-size: 2rem; font-weight: 900; }
+        .hero h1 .highlight { background: linear-gradient(90deg, var(--bright-gold), var(--gold)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .features-section { padding: 2rem 1rem; background: var(--light-gray); }
+        .section-title { text-align: center; font-size: 1.6rem; font-weight: 800; }
+        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; max-width: 1000px; margin: 0 auto; }
+        .feature-card { background: white; border-radius: var(--radius); padding: 1.5rem; text-align: center; box-shadow: var(--shadow); border: 2px solid transparent; cursor: pointer; }
+        .feature-card:hover { border-color: var(--red); transform: translateY(-4px); }
+        .feature-icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+
+        .sync-status { position: fixed; bottom: 20px; right: 20px; z-index: 9999; padding: 0.6rem 1.2rem; border-radius: 50px; font-weight: 700; font-size: 0.8rem; box-shadow: 0 4px 12px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 6px; }
+        .sync-online { background: #d4edda; color: #155724; }
+        .sync-offline { background: #fff3cd; color: #856404; }
+        .sync-local { background: #f8d7da; color: #721c24; }
+
+        .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 2000; justify-content: center; align-items: center; padding: 1rem; }
+        .modal-overlay.active { display: flex; }
+        .modal { background: white; border-radius: 18px; padding: 1.5rem; width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.3); position: relative; }
+        .modal-lg { max-width: 750px; } .modal-xl { max-width: 950px; }
+        .modal-close { position: absolute; top: 10px; right: 10px; background: #f0f0f0; border: none; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; font-size: 1rem; z-index: 5; }
+        .modal h2 { margin-bottom: 1rem; font-size: 1.2rem; }
+        .role-selector { display: flex; gap: 4px; margin-bottom: 1.2rem; background: #f5f5f5; border-radius: 10px; padding: 4px; }
+        .role-btn { flex: 1; padding: 0.6rem; border: none; background: transparent; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; gap: 4px; }
+        .role-btn.active { background: white; box-shadow: 0 2px 8px rgba(0,0,0,0.1); color: var(--dark-red); }
+        .form-group { margin-bottom: 0.8rem; }
+        .form-group label { display: block; font-weight: 600; margin-bottom: 0.3rem; font-size: 0.85rem; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 0.65rem 0.8rem; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 0.9rem; font-family: inherit; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--dark-red); box-shadow: 0 0 0 3px rgba(230,57,70,0.1); }
+        .form-row { display: flex; gap: 0.8rem; flex-wrap: wrap; }
+        .form-row .form-group { flex: 1; min-width: 150px; }
+        .demo-creds { text-align: center; margin-top: 0.8rem; font-size: 0.7rem; color: #999; }
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .checkbox-group label { display: flex; align-items: center; gap: 0.3rem; font-weight: 400; font-size: 0.85rem; cursor: pointer; }
+        .tag { display: inline-block; background: #e8e8e8; padding: 0.2rem 0.5rem; border-radius: 4px; font-size: 0.7rem; margin: 0.1rem; }
+
+        .dashboard-container { display: none; min-height: 100vh; background: #f0f2f5; }
+        .dashboard-container.active { display: flex; flex-direction: column; }
+        .mobile-dash-header { display: none; background: white; padding: 0.7rem 1rem; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.06); position: sticky; top: 0; z-index: 500; }
+        .mobile-dash-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--dark-red); }
+        .mobile-menu-dash-btn { background: none; border: none; font-size: 1.4rem; cursor: pointer; padding: 6px; }
+
+        .dashboard-sidebar { width: var(--sidebar-width); background: linear-gradient(180deg, var(--rhino-gray), #1a1a2e); color: white; padding: 1.2rem; display: flex; flex-direction: column; position: fixed; height: 100vh; left: 0; top: 0; z-index: 600; box-shadow: 4px 0 20px rgba(0,0,0,0.2); transition: transform 0.35s ease; overflow-y: auto; }
+        .sidebar-brand { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; padding-bottom: 1rem; border-bottom: 1px solid rgba(255,255,255,0.12); }
+        .sidebar-nav { list-style: none; flex: 1; overflow-y: auto; padding: 0; }
+        .sidebar-nav li { margin-bottom: 0.15rem; }
+        .sidebar-nav a { color: rgba(255,255,255,0.7); text-decoration: none; padding: 0.6rem 0.8rem; border-radius: 8px; display: flex; align-items: center; gap: 8px; font-size: 0.82rem; cursor: pointer; transition: var(--transition); }
+        .sidebar-nav a:hover, .sidebar-nav a.active { background: rgba(255,255,255,0.1); color: white; }
+        .sidebar-nav a.active { background: var(--dark-red); box-shadow: 0 3px 12px rgba(230,57,70,0.3); }
+        .sidebar-footer { border-top: 1px solid rgba(255,255,255,0.12); padding-top: 0.8rem; }
+
+        .dashboard-main { margin-left: var(--sidebar-width); flex: 1; padding: 1.5rem; }
+        .dashboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; background: white; padding: 0.8rem 1.2rem; border-radius: var(--radius); box-shadow: var(--shadow); flex-wrap: wrap; gap: 0.5rem; }
+        .user-badge { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 0.85rem; }
+        .avatar { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 0.8rem; }
+
+        .widget-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+        .widget { background: white; border-radius: var(--radius); padding: 1.2rem; box-shadow: var(--shadow); border-left: 4px solid var(--dark-red); cursor: pointer; }
+        .widget:nth-child(2) { border-left-color: var(--gold); }
+        .widget:nth-child(3) { border-left-color: var(--success); }
+        .widget:nth-child(4) { border-left-color: var(--info); }
+        .widget-label { font-size: 0.72rem; color: #888; text-transform: uppercase; }
+        .widget-value { font-size: 1.4rem; font-weight: 800; margin: 0.2rem 0; }
+        .section-card { background: white; border-radius: var(--radius); padding: 1.2rem; box-shadow: var(--shadow); margin-bottom: 1rem; }
+        .section-card h3 { font-size: 1rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+        .card-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+        .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; min-width: 500px; font-size: 0.8rem; }
+        th, td { padding: 0.5rem 0.6rem; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 700; font-size: 0.7rem; text-transform: uppercase; }
+        .badge { display: inline-block; padding: 0.2rem 0.5rem; border-radius: 20px; font-size: 0.65rem; font-weight: 700; }
+        .badge-success { background: #d4edda; color: #155724; }
+        .badge-warning { background: #fff3cd; color: #856404; }
+        .badge-danger { background: #f8d7da; color: #721c24; }
+        .badge-info { background: #d1ecf1; color: #0c5460; }
+        .grade-Aplus { background: #006400; color: white; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-A { background: #228B22; color: white; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-Bplus { background: #32CD32; color: #1a1a1a; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-B { background: #ADFF2F; color: #1a1a1a; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-Cplus { background: #FFD700; color: #1a1a1a; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-C { background: #FFA500; color: white; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-Dplus { background: #FF6347; color: white; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-D { background: #DC143C; color: white; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .grade-F { background: #8B0000; color: white; padding: 0.3rem 0.6rem; border-radius: 20px; font-weight: 700; }
+        .toast { position: fixed; top: 15px; left: 50%; transform: translateX(-50%); background: white; padding: 0.8rem 1.2rem; border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 3000; font-weight: 600; font-size: 0.85rem; animation: slideInRight 0.4s ease; }
+        .toast.success { border-left: 4px solid var(--success); }
+        .toast.error { border-left: 4px solid var(--red); }
+        .home-post { background: white; border-radius: var(--radius); padding: 1.2rem; margin-bottom: 1rem; box-shadow: var(--shadow); }
+        .report-card { background: white; border: 3px double var(--dark-red); padding: 2rem; max-width: 800px; margin: 1rem auto; }
+        .report-header { text-align: center; border-bottom: 2px solid var(--dark-red); padding-bottom: 1rem; margin-bottom: 1rem; }
+        .report-info { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+        .report-table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+        .report-table th { background: var(--dark-red); color: white; padding: 0.6rem; font-size: 0.75rem; text-align: center; }
+        .report-table td { padding: 0.5rem; text-align: center; border: 1px solid #ddd; }
+        .report-comment { background: #fff9e6; padding: 1rem; border-left: 4px solid var(--gold); margin: 1rem 0; font-style: italic; }
+        .pagination { display: flex; justify-content: center; gap: 0.5rem; margin: 1rem 0; flex-wrap: wrap; }
+        .pagination button { padding: 0.4rem 0.8rem; border: 1px solid #ddd; background: white; border-radius: 6px; cursor: pointer; font-size: 0.8rem; }
+        .pagination button.active { background: var(--dark-red); color: white; border-color: var(--dark-red); }
+        .search-box { padding: 0.5rem 1rem; border: 2px solid #e0e0e0; border-radius: 10px; font-size: 0.85rem; width: 200px; }
+        .danger-zone { border: 2px dashed var(--red); border-radius: var(--radius); padding: 1rem; margin: 1rem 0; background: #fff5f5; }
+        .danger-zone h4 { color: var(--red); }
+
+        @media print { body * { visibility: hidden; } .report-card, .report-card * { visibility: visible; } .report-card { position: absolute; left: 0; top: 0; width: 100%; } .no-print { display: none !important; } }
+        @media (max-width: 1024px) {
+            .dashboard-sidebar { transform: translateX(-100%); }
+            .dashboard-sidebar.mobile-open { transform: translateX(0); }
+            .sidebar-overlay.active { display: block; z-index: 550; }
+            .dashboard-main { margin-left: 0; }
+            .mobile-dash-header { display: flex; }
+            .home-slider { height: 450px; }
+            .home-slide-content { flex-direction: column; text-align: center; gap: 1rem; padding: 1rem; }
+            .home-slide-text h2 { font-size: 1.8rem; }
+            .home-slide-illustration { height: 200px; max-width: 100%; }
+            .pupil-avatar { width: 40px; height: 40px; font-size: 1.5rem; }
+            .book { width: 50px; height: 70px; font-size: 1.8rem; }
+            .desk { width: 60px; height: 40px; }
+        }
+        @media (max-width: 768px) {
+            .nav-links { display: none; } .hamburger { display: flex; }
+            .home-slider { height: 400px; }
+            .home-slide-text h2 { font-size: 1.4rem; }
+            .widget-grid { grid-template-columns: 1fr 1fr; }
+            .stats-bar { gap: 1.5rem; }
+            .stat-number { font-size: 1.8rem; }
+            .slider-arrow { width: 35px; height: 35px; font-size: 1rem; }
+        }
+        @media (max-width: 480px) {
+            .widget-grid { grid-template-columns: 1fr; }
+            .form-row { flex-direction: column; }
+            .home-slider { height: 350px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sync-status sync-local" id="syncStatus">💾 Local Mode - Data NOT synced</div>
+
+    <nav class="navbar" id="mainNav">
+        <div class="nav-brand" onclick="goHome()"><div class="nav-logo">🦏</div>RedRhino</div>
+        <div class="nav-links">
+            <a class="nav-link" onclick="goHome()">🏠 Home</a>
+            <a class="nav-link" href="#features">✨ Features</a>
+            <a class="nav-link btn-login-nav" onclick="openLogin()">🔐 Login</a>
+        </div>
+        <button class="hamburger" id="hamburgerBtn" onclick="toggleMobileMenu()"><span></span><span></span><span></span></button>
+    </nav>
+    <div class="mobile-menu-overlay" id="mobileOverlay" onclick="closeMobileMenu()"></div>
+    <div class="mobile-menu" id="mobileMenu">
+        <button class="mobile-menu-close" onclick="closeMobileMenu()">✕</button>
+        <a class="nav-link" onclick="goHome()">🏠 Home</a>
+        <a class="nav-link" href="#features">✨ Features</a>
+        <a class="nav-link btn-login-nav" onclick="openLogin()">🔐 Login</a>
+    </div>
+
+    <div id="publicHome">
+        <div class="home-slider-section">
+            <div class="home-slider" id="homeSlider">
+                <div class="home-slide active" style="background: linear-gradient(135deg, #1a1a2e 0%, #2d1b69 30%, #e74c3c 100%);">
+                    <div class="particles"><div class="particle" style="left:10%;top:20%;animation-delay:0s;"></div><div class="particle" style="left:25%;top:60%;animation-delay:1s;"></div><div class="particle" style="left:50%;top:30%;animation-delay:2s;"></div><div class="particle" style="left:70%;top:70%;animation-delay:3s;"></div><div class="particle" style="left:85%;top:15%;animation-delay:4s;"></div></div>
+                    <div class="home-slide-content">
+                        <div class="home-slide-text"><h2>🎓 Empowering Young Minds</h2><p>At RedRhino Secondary School, we nurture curiosity, creativity, and confidence.</p><button class="btn btn-primary" onclick="openLogin()">🚀 Join Us Today</button></div>
+                        <div class="home-slide-illustration"><div class="scene-pupils"><div class="pupil-avatar">👩‍🎓</div><div class="pupil-avatar">👨‍🎓</div><div class="pupil-avatar">👩‍💻</div><div class="pupil-avatar">👨‍🔬</div><div class="pupil-avatar">👩‍🏫</div><div class="pupil-avatar">📚</div></div></div>
+                    </div>
+                </div>
+                <div class="home-slide" style="background: linear-gradient(135deg, #0a0a1a 0%, #1a3a2a 40%, #2ecc71 100%);">
+                    <div class="particles"><div class="particle" style="left:20%;top:30%;animation-delay:0.5s;"></div><div class="particle" style="left:60%;top:40%;animation-delay:1.5s;"></div><div class="particle" style="left:80%;top:20%;animation-delay:2.5s;"></div><div class="particle" style="left:30%;top:70%;animation-delay:3.5s;"></div></div>
+                    <div class="home-slide-content">
+                        <div class="home-slide-text"><h2>📚 Rich Learning Resources</h2><p>Our extensive library and digital resources provide endless opportunities.</p><button class="btn btn-primary" onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">📖 Explore Resources</button></div>
+                        <div class="home-slide-illustration"><div class="scene-books"><div class="book">📕</div><div class="book">📗</div><div class="book">📘</div><div class="book">📙</div><div class="book">📓</div><div class="book">📔</div></div></div>
+                    </div>
+                </div>
+                <div class="home-slide" style="background: linear-gradient(135deg, #1a0a2e 0%, #16213e 40%, #e67e22 100%);">
+                    <div class="particles"><div class="particle" style="left:15%;top:25%;animation-delay:0.2s;"></div><div class="particle" style="left:55%;top:15%;animation-delay:1.2s;"></div><div class="particle" style="left:75%;top:55%;animation-delay:2.2s;"></div><div class="particle" style="left:35%;top:65%;animation-delay:3.2s;"></div></div>
+                    <div class="home-slide-content">
+                        <div class="home-slide-text"><h2>💻 Digital & Physical Materials</h2><p>We combine traditional teaching with modern technology.</p><button class="btn btn-primary" onclick="openLogin()">🔐 Access Portal</button></div>
+                        <div class="home-slide-illustration"><div class="scene-materials"><div class="material-icon">💻</div><div class="material-icon">📱</div><div class="material-icon">🖊️</div><div class="material-icon">📐</div><div class="material-icon">🎨</div><div class="material-icon">🔬</div><div class="material-icon">🎯</div></div></div>
+                    </div>
+                </div>
+                <div class="home-slide" style="background: linear-gradient(135deg, #2d1b00 0%, #1a0a2e 40%, #3498db 100%);">
+                    <div class="particles"><div class="particle" style="left:10%;top:40%;animation-delay:0.8s;"></div><div class="particle" style="left:40%;top:20%;animation-delay:1.8s;"></div><div class="particle" style="left:80%;top:60%;animation-delay:2.8s;"></div></div>
+                    <div class="home-slide-content">
+                        <div class="home-slide-text"><h2>🏫 Modern Classrooms</h2><p>Well-equipped classrooms for focused learning and practical sessions.</p><button class="btn btn-primary" onclick="openLogin()">🎓 Get Started</button></div>
+                        <div class="home-slide-illustration"><div class="scene-classroom"><div class="chalkboard">📝</div><div class="desk"></div><div class="desk"></div><div class="desk"></div><div class="desk"></div></div></div>
+                    </div>
+                </div>
+                <div class="home-slide" style="background: linear-gradient(135deg, #0a1a1a 0%, #1a0a2e 50%, #9b59b6 100%);">
+                    <div class="particles"><div class="particle" style="left:30%;top:20%;animation-delay:0.3s;"></div><div class="particle" style="left:70%;top:45%;animation-delay:1.3s;"></div><div class="particle" style="left:50%;top:60%;animation-delay:2.3s;"></div><div class="particle" style="left:85%;top:25%;animation-delay:3.3s;"></div></div>
+                    <div class="home-slide-content">
+                        <div class="home-slide-text"><h2>🔬 Science Labs</h2><p>Fully equipped laboratories for Physics, Chemistry, and Biology.</p><button class="btn btn-primary" onclick="openLogin()">🧪 Explore More</button></div>
+                        <div class="home-slide-illustration"><div class="scene-science"><div class="flask">🧪</div><div class="flask">⚗️</div><div class="flask">🔭</div><div class="flask">🧬</div><div class="atom"></div></div></div>
+                    </div>
+                </div>
+                <button class="slider-arrow prev" onclick="changeSlide(-1)">◀</button>
+                <button class="slider-arrow next" onclick="changeSlide(1)">▶</button>
+                <div class="slider-nav" id="sliderNav"></div>
+            </div>
+        </div>
+        <div class="stats-bar"><div class="stat-item"><div class="stat-number" id="statPupils">0</div><div>Pupils</div></div><div class="stat-item"><div class="stat-number" id="statTeachers">0</div><div>Teachers</div></div><div class="stat-item"><div class="stat-number">--</div><div>Pass Rate</div></div></div>
+        <section class="hero"><div class="hero-badge">🦏 Cross-Device Ready</div><h1>Welcome to <span class="highlight">RedRhino</span> Secondary School</h1><p>Enterprise portal synced across all your devices.</p><button class="btn btn-primary" onclick="openLogin()">🚀 Portal Login</button></section>
+        <section class="features-section" id="features"><h2 class="section-title">Why RedRhino?</h2><div class="features-grid"><div class="feature-card"><div class="feature-icon">☁️</div><h3>Supabase Powered</h3><p>Real-time sync</p></div><div class="feature-card"><div class="feature-icon">🗄️</div><h3>1000+ Users</h3><p>Enterprise scale</p></div><div class="feature-card"><div class="feature-icon">📊</div><h3>Auto Reports</h3><p>A+ to F grading</p></div><div class="feature-card"><div class="feature-icon">🗑️</div><h3>Bulk Drop</h3><p>Full control</p></div></div></section>
+    </div>
+
+    <div class="modal-overlay" id="loginModal"><div class="modal"><button class="modal-close" onclick="closeLogin()">✕</button><div style="text-align:center;margin-bottom:1rem;"><div class="nav-logo">🦏</div></div><h2 style="text-align:center;">Welcome Back!</h2><div class="role-selector" id="roleSelector"><button class="role-btn active" onclick="setRole('admin',this)">🛡️ Admin</button><button class="role-btn" onclick="setRole('teacher',this)">👩‍🏫 Teacher</button><button class="role-btn" onclick="setRole('pupil',this)">👨‍🎓 Pupil</button></div><form onsubmit="handleLogin(event)"><div class="form-group"><label>Username</label><input type="text" id="loginUser" required></div><div class="form-group"><label>Password</label><input type="password" id="loginPass" required></div><button class="btn btn-danger btn-full">🔓 Sign In</button></form><div class="demo-creds">Default: admin / admin123</div></div></div>
+
+    <div class="dashboard-container" id="dashContainer"></div>
+    <div class="modal-overlay" id="dynamicModal"></div>
+    <input type="file" id="csvFileInput" accept=".csv" style="display:none" onchange="handleCSVUpload(event)">
+
+    <script>
+        // Supabase Configuration - Replace with your actual Supabase credentials
+        const SUPABASE_URL = 'https://msdtkbtnjffkxnrmzrjr.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1zZHRrYnRuamZma3hucm16cmpyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAzMDQ4NjQsImV4cCI6MjA5NTg4MDg2NH0.gVBjedwrm1hJTUCZQ8yZh-BBFZ8_BfI_29nkkMtvvEo';
+        
+        let supabase = null;
+        let useSupabase = false;
+        const DB_KEY = 'redrhino_supabase_local_v1';
+        const PAGE_SIZE = 20;
+
+        // Initialize Supabase
+        try {
+            supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            useSupabase = true;
+            updateSyncStatus('online');
+            console.log('🦏 Supabase connected');
+        } catch(e) {
+            console.warn('Supabase connection failed, using local storage:', e);
+            useSupabase = false;
+            updateSyncStatus('local');
+        }
+
+        function updateSyncStatus(s) {
+            const el = document.getElementById('syncStatus'); if(!el) return;
+            el.className = 'sync-status ' + (s==='online'?'sync-online':s==='offline'?'sync-offline':'sync-local');
+            el.innerHTML = s==='online'?'☁️ Supabase Live':s==='offline'?'⚠️ Offline':'💾 Local Mode';
+        }
+
+        // Database operations with Supabase
+        async function getDB() {
+            if (useSupabase && supabase) {
+                try {
+                    const { data, error } = await supabase
+                        .from('school_data')
+                        .select('data')
+                        .eq('id', 'redrhino')
+                        .single();
+                    
+                    if (error) throw error;
+                    if (data) {
+                        updateSyncStatus('online');
+                        localStorage.setItem(DB_KEY, JSON.stringify(data.data));
+                        return data.data;
+                    }
+                } catch(e) {
+                    console.warn('Supabase fetch failed, using local:', e);
+                    updateSyncStatus('offline');
+                }
+            }
+            
+            // Fallback to localStorage
+            const cached = localStorage.getItem(DB_KEY);
+            if (cached) {
+                try { return JSON.parse(cached); } catch(e) {}
+            }
+            return initDB();
+        }
+
+        async function saveDB(d) {
+            localStorage.setItem(DB_KEY, JSON.stringify(d));
+            
+            if (useSupabase && supabase) {
+                try {
+                    const { error } = await supabase
+                        .from('school_data')
+                        .upsert({ 
+                            id: 'redrhino', 
+                            data: d,
+                            updated_at: new Date().toISOString()
+                        });
+                    
+                    if (!error) {
+                        updateSyncStatus('online');
+                        return;
+                    }
+                } catch(e) {
+                    console.warn('Supabase save failed:', e);
+                }
+            }
+            updateSyncStatus('local');
+        }
+
+        // Real-time subscription to Supabase changes
+        if (useSupabase && supabase) {
+            supabase
+                .channel('school_data_changes')
+                .on('postgres_changes', 
+                    { event: '*', schema: 'public', table: 'school_data', filter: 'id=eq.redrhino' },
+                    (payload) => {
+                        if (payload.new && payload.new.data && currentUser) {
+                            localStorage.setItem(DB_KEY, JSON.stringify(payload.new.data));
+                            if (currentTab) switchTab(currentTab);
+                            updateSyncStatus('online');
+                        }
+                    }
+                )
+                .subscribe();
+        }
+
+        const GRADING = {
+            calculateGrade(t, m = 120) {
+                const p = (t / m) * 100;
+                if (p >= 90) return { grade: 'A+', cls: 'grade-Aplus', comment: 'Outstanding!' };
+                if (p >= 80) return { grade: 'A', cls: 'grade-A', comment: 'Excellent!' };
+                if (p >= 70) return { grade: 'B+', cls: 'grade-Bplus', comment: 'Very good.' };
+                if (p >= 60) return { grade: 'B', cls: 'grade-B', comment: 'Good work.' };
+                if (p >= 50) return { grade: 'C+', cls: 'grade-Cplus', comment: 'Fair.' };
+                if (p >= 40) return { grade: 'C', cls: 'grade-C', comment: 'Average.' };
+                if (p >= 30) return { grade: 'D+', cls: 'grade-Dplus', comment: 'Below average.' };
+                if (p >= 20) return { grade: 'D', cls: 'grade-D', comment: 'Poor.' };
+                return { grade: 'F', cls: 'grade-F', comment: 'Critical.' };
+            }
+        };
+
+        function initDB() {
+            // EMPTY DATABASE - Admin adds everything
+            const d = {
+                users: [],
+                classes: [],
+                subjects: [],
+                departments: [],
+                cas: [],
+                materials: [],
+                payments: [],
+                homePosts: [],
+                statements: [],
+                timetables: [],
+                feeStructure: []
+            };
+            // Only default admin account
+            d.users.push({
+                id: 'u_admin',
+                username: 'admin',
+                password: 'admin123',
+                role: 'admin',
+                name: 'Administrator',
+                email: 'admin@redrhino.edu',
+                class: '',
+                subjects: [],
+                status: 'active',
+                createdAt: new Date().toISOString().split('T')[0]
+            });
+            return d;
+        }
+
+        async function updateStats(d) {
+            const ep = document.getElementById('statPupils'), et = document.getElementById('statTeachers');
+            if (ep) ep.textContent = d.users.filter(u => u.role === 'pupil').length;
+            if (et) et.textContent = d.users.filter(u => u.role === 'teacher').length;
+        }
+
+        let selectedRole = 'admin', currentUser = null, currentTab = 'dashboard', pupilPage = 0, teacherPage = 0, pupilSearch = '', teacherSearch = '';
+
+        function toggleMobileMenu() { const m = document.getElementById('mobileMenu'), o = document.getElementById('mobileOverlay'), b = document.getElementById('hamburgerBtn'); m.classList.contains('active') ? (m.classList.remove('active'), o.classList.remove('active'), b.classList.remove('active')) : (m.classList.add('active'), o.classList.add('active'), b.classList.add('active')); }
+        function closeMobileMenu() { document.getElementById('mobileMenu').classList.remove('active'); document.getElementById('mobileOverlay').classList.remove('active'); document.getElementById('hamburgerBtn').classList.remove('active'); }
+        function closeAllSidebars() { const s = document.querySelector('.dashboard-sidebar'), o = document.querySelector('.sidebar-overlay'); if (s?.classList.contains('mobile-open')) { s.classList.remove('mobile-open'); if (o) o.classList.remove('active'); } }
+        function toggleMobileSidebar() { const s = document.querySelector('.dashboard-sidebar'), o = document.querySelector('.sidebar-overlay'); if (!s) return; s.classList.contains('mobile-open') ? (s.classList.remove('mobile-open'), o?.classList.remove('active')) : (s.classList.add('mobile-open'), o?.classList.add('active')); }
+        function toast(msg, type = 'success') { const e = document.querySelector('.toast'); if (e) e.remove(); const t = document.createElement('div'); t.className = 'toast ' + type; t.innerHTML = msg; document.body.appendChild(t); setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.4s'; setTimeout(() => t.remove(), 400); }, 3000); }
+
+        let slideIdx = 0; const totalSlides = 5;
+        function changeSlide(d) { slideIdx = (slideIdx + d + totalSlides) % totalSlides; updateSlider(); resetAutoSlide(); }
+        function goSlide(i) { slideIdx = i; updateSlider(); resetAutoSlide(); }
+        function updateSlider() { document.querySelectorAll('.home-slide').forEach((s, i) => s.classList.toggle('active', i === slideIdx)); document.querySelectorAll('.slider-nav-dot').forEach((d, i) => d.classList.toggle('active', i === slideIdx)); }
+        let autoSlide = setInterval(() => changeSlide(1), 5000);
+        function resetAutoSlide() { clearInterval(autoSlide); autoSlide = setInterval(() => changeSlide(1), 5000); }
+        (function initSlider() { const n = document.getElementById('sliderNav'); if (!n) return; n.innerHTML = ''; for (let i = 0; i < totalSlides; i++) { const d = document.createElement('div'); d.className = 'slider-nav-dot' + (i === 0 ? ' active' : ''); d.onclick = () => goSlide(i); n.appendChild(d); } })();
+
+        function openLogin() { document.getElementById('loginModal').classList.add('active'); setTimeout(() => document.getElementById('loginUser').focus(), 300); }
+        function closeLogin() { document.getElementById('loginModal').classList.remove('active'); document.getElementById('loginUser').value = ''; document.getElementById('loginPass').value = ''; }
+        function setRole(r, b) { selectedRole = r; document.querySelectorAll('#roleSelector .role-btn').forEach(x => x.classList.remove('active')); b.classList.add('active'); }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('loginUser').value.trim().toLowerCase();
+            const password = document.getElementById('loginPass').value.trim();
+            const dbData = await getDB();
+            const found = dbData.users.find(u => u.username === username && u.password === password && u.role === selectedRole && u.status === 'active');
+            if (found) {
+                currentUser = found;
+                closeLogin();
+                closeMobileMenu();
+                renderDashboard();
+                toast('✅ Welcome, ' + currentUser.name + '!');
+            } else {
+                const exists = dbData.users.find(u => u.username === username && u.password === password);
+                if (exists) toast('❌ This is a <b>' + exists.role + '</b> account. Select correct role.', 'error');
+                else toast('❌ Invalid credentials', 'error');
+            }
+        }
+
+        function getTabs() {
+            if (currentUser.role === 'pupil') return [
+                { id: 'dashboard', icon: '🏠', label: 'Dashboard' }, { id: 'report', icon: '📊', label: 'My Report' },
+                { id: 'statement', icon: '📄', label: 'My Statement' }, { id: 'payments', icon: '💰', label: 'My Fees' },
+                { id: 'materials', icon: '📂', label: 'Materials' }, { id: 'timetable', icon: '📅', label: 'Timetable' },
+                { id: 'info', icon: 'ℹ️', label: 'My Info' }
+            ];
+            if (currentUser.role === 'teacher') return [
+                { id: 'dashboard', icon: '🏠', label: 'Dashboard' }, { id: 'myclass', icon: '👨‍🎓', label: 'My Class' },
+                { id: 'uploadCA', icon: '📝', label: 'Upload CAs' }, { id: 'uploadMaterial', icon: '📤', label: 'Upload Materials' },
+                { id: 'viewCAs', icon: '📊', label: 'View CAs' }, { id: 'reports', icon: '📋', label: 'Reports' },
+                { id: 'timetable', icon: '📅', label: 'Timetable' }
+            ];
+            return [
+                { id: 'dashboard', icon: '🏠', label: 'Dashboard' }, { id: 'pupils', icon: '👨‍🎓', label: 'Pupils' },
+                { id: 'teachers', icon: '👩‍🏫', label: 'Teachers' }, { id: 'auth', icon: '🔐', label: 'Auth' },
+                { id: 'homeposts', icon: '📢', label: 'Posts' }, { id: 'classes', icon: '🗂️', label: 'Classes' },
+                { id: 'subjects', icon: '📚', label: 'Subjects & Depts' }, { id: 'timetable', icon: '📅', label: 'Timetables' },
+                { id: 'fees', icon: '💰', label: 'Fee Structure' }, { id: 'import', icon: '📥', label: 'Import CSV' }
+            ];
+        }
+
+        async function renderDashboard() {
+            document.getElementById('publicHome').style.display = 'none';
+            document.getElementById('mainNav').style.display = 'none';
+            const c = document.getElementById('dashContainer');
+            c.classList.add('active'); c.style.display = 'flex';
+            const tabs = getTabs();
+            let tHtml = tabs.map((t, i) => `<li><a class="${i === 0 ? 'active' : ''}" onclick="switchTab('${t.id}')">${t.icon} ${t.label}</a></li>`).join('');
+            const color = currentUser.role === 'pupil' ? 'linear-gradient(135deg,#F4A261,#C1121F)' : currentUser.role === 'teacher' ? 'linear-gradient(135deg,#264653,#2A9D8F)' : 'linear-gradient(135deg,#2B2D42,#C1121F)';
+            const init = currentUser.name.split(' ').map(n => n[0]).join('').toUpperCase();
+            c.innerHTML = `<div class="sidebar-overlay" onclick="toggleMobileSidebar()"></div><aside class="dashboard-sidebar" id="dashSidebar"><div class="sidebar-brand"><div class="nav-logo">🦏</div><span>RedRhino</span></div><ul class="sidebar-nav">${tHtml}</ul><div class="sidebar-footer"><button class="btn btn-outline btn-full" onclick="logout()" style="color:white;border-color:rgba(255,255,255,0.3);">🚪 Logout</button></div></aside><div class="mobile-dash-header"><div class="mobile-dash-brand"><div class="nav-logo" style="width:30px;height:30px;font-size:1rem;">🦏</div><span id="dashMobileTitle">${tabs[0].icon} ${tabs[0].label}</span></div><button class="mobile-menu-dash-btn" onclick="toggleMobileSidebar()">☰</button></div><main class="dashboard-main" onclick="closeAllSidebars()"><div class="dashboard-header"><h1 id="dashHeaderTitle">${tabs[0].icon} ${tabs[0].label}</h1><div class="user-badge"><div class="avatar" style="background:${color}">${init}</div><span>${currentUser.name} <small style="color:#888;">(${currentUser.role})</small></span></div></div><div id="tabContentContainer"></div></main>`;
+            setTimeout(() => closeAllSidebars(), 100);
+            switchTab(tabs[0].id); window.scrollTo(0, 0);
+        }
+
+        async function switchTab(tabId) {
+            currentTab = tabId; const dbData = await getDB(); const tabs = getTabs(); const tab = tabs.find(t => t.id === tabId);
+            if (!tab) return;
+            document.querySelectorAll('.sidebar-nav a').forEach((a, i) => a.classList.toggle('active', tabs[i]?.id === tabId));
+            document.getElementById('dashHeaderTitle').textContent = `${tab.icon} ${tab.label}`;
+            document.getElementById('dashMobileTitle').textContent = `${tab.icon} ${tab.label}`;
+            document.getElementById('tabContentContainer').innerHTML = getContent(tabId, dbData);
+            closeAllSidebars(); window.scrollTo(0, 0);
+        }
+
+        function getContent(tabId, dbData) {
+            if (currentUser.role === 'pupil') return getPupilContent(tabId, dbData);
+            if (currentUser.role === 'teacher') return getTeacherContent(tabId, dbData);
+            return getAdminContent(tabId, dbData);
+        }
+
+        function getPupilContent(tabId, dbData) {
+            switch (tabId) {
+                case 'dashboard': return `<div class="widget-grid"><div class="widget" onclick="switchTab('report')"><div class="widget-label">📊 CAs</div><div class="widget-value">${dbData.cas.filter(x => x.pupilId === currentUser.id).length}</div></div><div class="widget" onclick="switchTab('payments')"><div class="widget-label">💰 Fees</div><div class="widget-value">${dbData.payments.filter(x => x.pupilId === currentUser.id).length}</div></div><div class="widget"><div class="widget-label">📂 Materials</div><div class="widget-value">${dbData.materials.filter(x => x.class === currentUser.class).length}</div></div></div><div class="section-card"><h3>📢 Announcements</h3>${dbData.homePosts.slice(-3).reverse().map(p => `<div class="home-post"><h4>${p.title}</h4><p>${p.content}</p></div>`).join('') || '<p>No posts yet.</p>'}</div>`;
+                case 'report': return generateReport(dbData, currentUser);
+                case 'statement': return generateStatement(dbData, currentUser);
+                case 'payments': return generatePupilPayments(dbData, currentUser);
+                case 'materials': return `<div class="section-card"><h3>📂 Materials</h3><div class="table-responsive"><table><thead><tr><th>Title</th><th>Subject</th></tr></thead><tbody>${dbData.materials.filter(x => x.class === currentUser.class).map(x => `<tr><td>${x.title}</td><td>${x.subject}</td></tr>`).join('') || '<tr><td colspan="2">None</td></tr>'}</tbody></table></div></div>`;
+                case 'timetable': return genTimetable(dbData, currentUser.class);
+                case 'info': return `<div class="section-card"><h3>ℹ️ My Info</h3><p><strong>Name:</strong> ${currentUser.name}</p><p><strong>Class:</strong> ${currentUser.class || 'Not assigned'}</p><p><strong>Email:</strong> ${currentUser.email}</p></div>`;
+                default: return '';
+            }
+        }
+
+        function generateReport(dbData, pupil) {
+            const allCAs = dbData.cas.filter(c => c.pupilId === pupil.id);
+            if (allCAs.length === 0) return `<div class="section-card"><h3>📊 Report</h3><p>No CA records found. Your teacher will upload scores soon.</p></div>`;
+            const subjMap = {}; allCAs.forEach(ca => { if (!subjMap[ca.subject]) subjMap[ca.subject] = {}; subjMap[ca.subject][ca.term] = ca; });
+            const terms = ['Term 1', 'Term 2', 'Term 3']; const subs = Object.keys(subjMap).sort();
+            let rows = '', gt = 0, sc = 0;
+            subs.forEach(sub => {
+                rows += '<tr><td style="text-align:left;font-weight:600;">' + sub + '</td>';
+                let st = 0, hd = false;
+                terms.forEach(term => {
+                    const ca = subjMap[sub][term];
+                    if (ca) { rows += `<td>${ca.test1}</td><td>${ca.test2}</td><td><strong>${ca.total}</strong>/40</td>`; st += ca.total; hd = true; }
+                    else rows += '<td>-</td><td>-</td><td>-</td>';
+                });
+                if (hd) {
+                    const g = GRADING.calculateGrade(st);
+                    rows += `<td><strong>${st}</strong>/120</td><td><span class="${g.cls}">${g.grade}</span></td></tr>`;
+                    gt += st; sc++;
+                } else rows += '<td>-</td><td>-</td></tr>';
+            });
+            const ov = sc > 0 ? GRADING.calculateGrade(gt / sc, 40) : { grade: 'N/A', cls: '', comment: 'No data' };
+            const avg = sc > 0 ? Math.round((gt / (sc * 120)) * 100) : 0;
+            return `<div class="section-card"><h3>📊 Report Card <button class="btn btn-sm btn-danger no-print" onclick="printReport()">🖨️ Print</button></h3><div class="report-card" id="reportCard"><div class="report-header"><h2>🦏 REDRHINO SECONDARY SCHOOL</h2><h3>CONTINUOUS ASSESSMENT REPORT</h3></div><div class="report-info"><div><strong>Student:</strong> ${pupil.name}</div><div><strong>Class:</strong> ${pupil.class || 'N/A'}</div></div><div class="table-responsive"><table class="report-table"><thead><tr><th rowspan="2">Subject</th><th colspan="3">Term 1</th><th colspan="3">Term 2</th><th colspan="3">Term 3</th><th rowspan="2">Total</th><th rowspan="2">Grade</th></tr><tr><th>T1</th><th>T2</th><th>Tot</th><th>T1</th><th>T2</th><th>Tot</th><th>T1</th><th>T2</th><th>Tot</th></tr></thead><tbody>${rows}</tbody><tfoot><tr style="background:#f0f0f0;font-weight:700;"><td colspan="13" style="text-align:right;">Average: ${avg}% | Grade:</td><td><span class="${ov.cls}">${ov.grade}</span></td></tr></tfoot></table></div><div class="report-comment"><strong>📝 Comment:</strong> ${ov.comment}${avg >= 80 ? ' Maintain this momentum!' : avg >= 50 ? ' Room for improvement.' : ' Urgent attention needed.'}</div></div></div>`;
+        }
+
+        function generateStatement(dbData, pupil) {
+            const allCAs = dbData.cas.filter(c => c.pupilId === pupil.id);
+            const payments = dbData.payments.filter(p => p.pupilId === pupil.id);
+            let h = `<div class="section-card"><h3>📄 My Statement <button class="btn btn-sm btn-danger no-print" onclick="printReport()">🖨️ Print</button></h3><div class="report-card">`;
+            h += `<div class="report-header"><h2>🦏 REDRHINO SECONDARY SCHOOL</h2><h3>STUDENT STATEMENT</h3></div>`;
+            h += `<div class="report-info"><div><strong>Student:</strong> ${pupil.name}</div><div><strong>Class:</strong> ${pupil.class || 'N/A'}</div></div>`;
+            h += `<h4 style="margin:1rem 0 0.5rem;">📊 Continuous Assessments</h4>`;
+            if (allCAs.length === 0) { h += '<p>No CA records found.</p>'; }
+            else {
+                h += `<div class="table-responsive"><table class="report-table"><thead><tr><th>Subject</th><th>Term</th><th>Test 1</th><th>Test 2</th><th>Total/40</th><th>Grade</th></tr></thead><tbody>`;
+                allCAs.sort((a, b) => a.subject.localeCompare(b.subject) || a.term.localeCompare(b.term)).forEach(ca => {
+                    const g = GRADING.calculateGrade(ca.total, 40);
+                    h += `<tr><td>${ca.subject}</td><td>${ca.term}</td><td>${ca.test1}</td><td>${ca.test2}</td><td>${ca.total}</td><td><span class="${g.cls}">${g.grade}</span></td></tr>`;
+                });
+                h += '</tbody></table></div>';
+            }
+            h += `<h4 style="margin:1rem 0 0.5rem;">💰 Payment History</h4>`;
+            if (payments.length === 0) { h += '<p>No payments recorded.</p>'; }
+            else {
+                h += `<div class="table-responsive"><table class="report-table"><thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead><tbody>`;
+                let totalPaid = 0;
+                payments.forEach(p => { h += `<tr><td>${p.date || '-'}</td><td>${p.description}</td><td>$${p.amount}</td><td><span class="badge ${p.status === 'Paid' ? 'badge-success' : 'badge-warning'}">${p.status}</span></td></tr>`; if (p.status === 'Paid') totalPaid += p.amount; });
+                h += `<tr style="background:#f0f0f0;font-weight:700;"><td colspan="2" style="text-align:right;">Total Paid:</td><td colspan="2"><strong>$${totalPaid}</strong></td></tr></tbody></table></div>`;
+            }
+            const feeStructure = dbData.feeStructure || [];
+            if (feeStructure.length > 0) {
+                h += `<h4 style="margin:1rem 0 0.5rem;">📋 Fee Structure</h4>`;
+                h += `<div class="table-responsive"><table class="report-table"><thead><tr><th>Description</th><th>Amount</th><th>Term</th></tr></thead><tbody>`;
+                feeStructure.forEach(f => h += `<tr><td>${f.description}</td><td>$${f.amount}</td><td>${f.term}</td></tr>`);
+                const totalFees = feeStructure.reduce((s, f) => s + f.amount, 0);
+                h += `<tr style="background:#f0f0f0;font-weight:700;"><td style="text-align:right;">Total Required:</td><td colspan="2"><strong>$${totalFees}</strong></td></tr></tbody></table></div>`;
+            }
+            h += '</div></div>';
+            return h;
+        }
+
+        function generatePupilPayments(dbData, pupil) {
+            const payments = dbData.payments.filter(p => p.pupilId === pupil.id);
+            const feeStructure = dbData.feeStructure || [];
+            const totalRequired = feeStructure.reduce((s, f) => s + f.amount, 0);
+            const totalPaid = payments.filter(p => p.status === 'Paid').reduce((s, p) => s + p.amount, 0);
+            const balance = totalRequired - totalPaid;
+            let h = `<div class="section-card"><h3>💰 My Fees</h3>`;
+            h += `<div class="widget-grid"><div class="widget" style="border-left-color:var(--success);"><div class="widget-label">💵 Total Required</div><div class="widget-value">$${totalRequired}</div></div>`;
+            h += `<div class="widget" style="border-left-color:var(--gold);"><div class="widget-label">✅ Total Paid</div><div class="widget-value">$${totalPaid}</div></div>`;
+            h += `<div class="widget" style="border-left-color:${balance <= 0 ? 'var(--success)' : 'var(--red)'};"><div class="widget-label">📊 Balance</div><div class="widget-value">$${balance <= 0 ? 0 : balance}</div></div></div>`;
+            h += `<h4>📋 Required Fees</h4><div class="table-responsive"><table><thead><tr><th>Description</th><th>Amount</th><th>Term</th></tr></thead><tbody>`;
+            feeStructure.forEach(f => h += `<tr><td>${f.description}</td><td>$${f.amount}</td><td>${f.term}</td></tr>`);
+            if (feeStructure.length === 0) h += '<tr><td colspan="3">No fees configured yet.</td></tr>';
+            h += `</tbody></table></div><h4 style="margin-top:1rem;">💳 Payment History</h4><div class="table-responsive"><table><thead><tr><th>Date</th><th>Description</th><th>Amount</th><th>Status</th></tr></thead><tbody>`;
+            if (payments.length === 0) h += '<tr><td colspan="4">No payments yet.</td></tr>';
+            else payments.forEach(p => h += `<tr><td>${p.date || '-'}</td><td>${p.description}</td><td>$${p.amount}</td><td><span class="badge ${p.status === 'Paid' ? 'badge-success' : 'badge-warning'}">${p.status}</span></td></tr>`);
+            h += `</tbody></table></div></div>`;
+            return h;
+        }
+
+        function printReport() { window.print(); }
+        function genTimetable(dbData, cls) {
+            if (!cls) return `<div class="section-card"><h3>📅 Timetable</h3><p>No class assigned yet.</p></div>`;
+            const tt = dbData.timetables.filter(x => x.class === cls);
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
+            const slots = ['8:00-9:00', '9:00-10:00', '10:00-11:00', '11:00-12:00', '12:00-13:00'];
+            let h = `<div class="section-card"><h3>📅 ${cls}</h3><div class="table-responsive"><table><thead><tr><th>Time</th>${days.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>`;
+            slots.forEach(s => { h += `<tr><td>${s}</td>`; days.forEach(d => { const e = tt.find(x => x.day === d && x.timeSlot === s); h += `<td>${e ? e.subject : '-'}</td>`; }); h += '</tr>'; });
+            return h + '</tbody></table></div></div>';
+        }
+
+        function getTeacherContent(tabId, dbData) {
+            switch (tabId) {
+                case 'dashboard': return `<div class="widget-grid"><div class="widget"><div class="widget-label">👨‍🎓 Students</div><div class="widget-value">${dbData.users.filter(u => u.role === 'pupil' && u.class === currentUser.class).length}</div></div><div class="widget"><div class="widget-label">📝 My CAs</div><div class="widget-value">${dbData.cas.filter(x => x.uploadedBy === currentUser.id).length}</div></div></div>`;
+                case 'myclass': return `<div class="section-card"><h3>👨‍🎓 ${currentUser.class || 'My Class'}</h3><div class="table-responsive"><table><thead><tr><th>Name</th><th>Email</th><th>Report</th></tr></thead><tbody>${dbData.users.filter(u => u.role === 'pupil' && u.class === currentUser.class).map(p => `<tr><td>${p.name}</td><td>${p.email}</td><td><button class="btn btn-xs btn-danger" onclick="viewReport('${p.id}')">📋</button></td></tr>`).join('') || '<tr><td colspan="3">No pupils in your class yet.</td></tr>'}</tbody></table></div></div>`;
+                case 'uploadCA': return `<div class="section-card"><h3>📝 Upload CA</h3>${dbData.subjects.length === 0 ? '<p style="color:var(--red);">⚠️ No subjects configured. Admin must add subjects first.</p>' : ''}<form onsubmit="uploadCA(event)"><div class="form-row"><div class="form-group"><label>Pupil</label><select id="caPupil" required>${dbData.users.filter(u => u.role === 'pupil' && u.class === currentUser.class).map(p => `<option value="${p.id}">${p.name}</option>`).join('') || '<option>No pupils found</option>'}</select></div><div class="form-group"><label>Subject</label><select id="caSubject" required>${(currentUser.subjects && currentUser.subjects.length > 0 ? currentUser.subjects : dbData.subjects).map(s => `<option>${s}</option>`).join('') || '<option>No subjects</option>'}</select></div></div><div class="form-row"><div class="form-group"><label>Term</label><select id="caTerm"><option>Term 1</option><option>Term 2</option><option>Term 3</option></select></div><div class="form-group"><label>Test 1 (20)</label><input type="number" id="caTest1" min="0" max="20" required></div><div class="form-group"><label>Test 2 (20)</label><input type="number" id="caTest2" min="0" max="20" required></div></div><button class="btn btn-danger">💾 Save</button></form></div>`;
+                case 'uploadMaterial': return `<div class="section-card"><h3>📤 Upload</h3><form onsubmit="uploadMat(event)"><div class="form-group"><label>Title</label><input type="text" id="matTitle" required></div><div class="form-row"><div class="form-group"><label>Subject</label><select id="matSubject">${dbData.subjects.map(s => `<option>${s}</option>`).join('') || '<option>No subjects</option>'}</select></div><div class="form-group"><label>Class</label><select id="matClass">${dbData.classes.map(c => `<option ${c === currentUser.class ? 'selected' : ''}>${c}</option>`).join('') || '<option>No classes</option>'}</select></div></div><div class="form-group"><label>Link</label><input type="url" id="matLink"></div><button class="btn btn-danger">📤 Upload</button></form></div>`;
+                case 'viewCAs': return `<div class="section-card"><h3>📊 CAs</h3><div class="table-responsive"><table><thead><tr><th>Pupil</th><th>Subject</th><th>Term</th><th>T1</th><th>T2</th><th>Total</th></tr></thead><tbody>${dbData.cas.filter(x => x.class === currentUser.class).map(x => `<tr><td>${dbData.users.find(u => u.id === x.pupilId)?.name || '?'}</td><td>${x.subject}</td><td>${x.term}</td><td>${x.test1}</td><td>${x.test2}</td><td><strong>${x.total}</strong></td></tr>`).join('') || '<tr><td colspan="6">No CAs uploaded yet.</td></tr>'}</tbody></table></div></div>`;
+                case 'reports': return `<div class="section-card"><h3>📋 Reports</h3><div class="table-responsive"><table><thead><tr><th>Pupil</th><th>Action</th></tr></thead><tbody>${dbData.users.filter(u => u.role === 'pupil' && u.class === currentUser.class).map(p => `<tr><td>${p.name}</td><td><button class="btn btn-xs btn-danger" onclick="viewReport('${p.id}')">📋</button></td></tr>`).join('') || '<tr><td colspan="2">No pupils in your class.</td></tr>'}</tbody></table></div></div>`;
+                case 'timetable': return genTimetable(dbData, currentUser.class);
+                default: return '';
+            }
+        }
+
+        function getAdminContent(tabId, dbData) {
+            switch (tabId) {
+                case 'dashboard': return `<div class="widget-grid"><div class="widget" onclick="switchTab('pupils')"><div class="widget-label">👨‍🎓 Pupils</div><div class="widget-value">${dbData.users.filter(u => u.role === 'pupil').length}</div></div><div class="widget" onclick="switchTab('teachers')"><div class="widget-label">👩‍🏫 Teachers</div><div class="widget-value">${dbData.users.filter(u => u.role === 'teacher').length}</div></div><div class="widget" onclick="switchTab('classes')"><div class="widget-label">🗂️ Classes</div><div class="widget-value">${dbData.classes.length}</div></div><div class="widget" onclick="switchTab('subjects')"><div class="widget-label">📚 Subjects</div><div class="widget-value">${dbData.subjects.length}</div></div></div><div class="section-card"><h3>⚡ Quick Setup Guide</h3><ol style="line-height:2;"><li>Add <b>Classes</b> (e.g., Form 1, Grade 10)</li><li>Add <b>Subjects</b> (e.g., Mathematics, English)</li><li>Add <b>Departments</b> (e.g., Science, Arts)</li><li>Add <b>Teachers</b> and assign subjects</li><li>Add <b>Pupils</b> and assign classes</li><li>Configure <b>Fee Structure</b></li></ol></div>`;
+                case 'pupils': return renderPupilsTable(dbData);
+                case 'teachers': return renderTeachersTable(dbData);
+                case 'auth': return `<div class="section-card"><h3>🔐 All Users</h3><div class="table-responsive"><table><thead><tr><th>Name</th><th>Username</th><th>Role</th><th>Password</th><th>Reset</th></tr></thead><tbody>${dbData.users.map(u => `<tr><td>${u.name}</td><td>${u.username}</td><td><span class="badge badge-info">${u.role}</span></td><td>${u.password}</td><td><button class="btn btn-xs btn-warning" onclick="resetPass('${u.id}')">🔑</button></td></tr>`).join('')}</tbody></table></div></div>`;
+                case 'homeposts': return `<div class="section-card"><h3>📢 Posts <button class="btn btn-sm btn-danger" onclick="showAddPost()">+ New</button></h3>${dbData.homePosts.slice().reverse().map(p => `<div class="home-post"><h4>${p.title}</h4><p>${p.content}</p><div><button class="btn btn-xs btn-danger" onclick="editPost('${p.id}')">✏️</button> <button class="btn btn-xs btn-danger" onclick="deletePost('${p.id}')">🗑️</button></div></div>`).join('') || '<p>No posts yet.</p>'}</div>`;
+                case 'classes': return renderClassesTable(dbData);
+                case 'subjects': return `<div class="section-card"><h3>📚 Subjects <button class="btn btn-sm btn-danger" onclick="addSubject()">+ Add</button></h3><div class="table-responsive"><table><thead><tr><th>Subject</th><th>Action</th></tr></thead><tbody>${dbData.subjects.map(s => `<tr><td>${s}</td><td><button class="btn btn-xs btn-danger" onclick="dropItem('subjects','${s}')">🗑️ Drop</button></td></tr>`).join('') || '<tr><td colspan="2">No subjects added yet.</td></tr>'}</tbody></table></div><br><h3>🏛️ Departments <button class="btn btn-sm btn-danger" onclick="addDept()">+ Add</button></h3><div class="table-responsive"><table><thead><tr><th>Department</th><th>Action</th></tr></thead><tbody>${dbData.departments.map(d => `<tr><td>${d}</td><td><button class="btn btn-xs btn-danger" onclick="dropItem('departments','${d}')">🗑️ Drop</button></td></tr>`).join('') || '<tr><td colspan="2">No departments added yet.</td></tr>'}</tbody></table></div></div>`;
+                case 'timetable': return `<div class="section-card"><h3>📅 Timetables <button class="btn btn-sm btn-danger" onclick="showAddTT()">+ Add</button></h3><div class="table-responsive"><table><thead><tr><th>Class</th><th>Day</th><th>Time</th><th>Subject</th></tr></thead><tbody>${dbData.timetables.map(t => `<tr><td>${t.class}</td><td>${t.day}</td><td>${t.timeSlot}</td><td>${t.subject}</td></tr>`).join('') || '<tr><td colspan="4">No timetables yet.</td></tr>'}</tbody></table></div></div>`;
+                case 'fees': return renderFeesTable(dbData);
+                case 'import': return `<div class="section-card"><h3>📥 CSV Import</h3><p>Format: <code>name,username,password,role,email,class,subjects</code></p><p>Example: <code>John Doe,johnp,pass123,pupil,john@mail.com,Form 1,</code></p><button class="btn btn-danger" onclick="document.getElementById('csvFileInput').click()">📁 Select CSV</button><div id="csvPreview"></div></div>`;
+                default: return '';
+            }
+        }
+
+        function renderFeesTable(dbData) {
+            const fees = dbData.feeStructure || [];
+            let h = `<div class="section-card"><h3>💰 Fee Structure <button class="btn btn-sm btn-danger" onclick="showAddFee()">+ Add Fee</button></h3><div class="table-responsive"><table><thead><tr><th>Description</th><th>Amount</th><th>Term</th><th>Class</th><th>Actions</th></tr></thead><tbody>`;
+            fees.forEach(f => h += `<tr><td>${f.description}</td><td>$${f.amount}</td><td>${f.term}</td><td>${f.class || 'All'}</td><td><button class="btn btn-xs btn-danger" onclick="editFee('${f.id}')">✏️</button> <button class="btn btn-xs btn-danger" onclick="dropFee('${f.id}')">🗑️</button></td></tr>`);
+            if (fees.length === 0) h += '<tr><td colspan="5">No fees configured yet. Click "+ Add Fee" to begin.</td></tr>';
+            h += `</tbody></table></div>`;
+            h += `<div class="section-card" style="margin-top:1rem;"><h3>💳 Record Payment <button class="btn btn-sm btn-danger" onclick="showAddPayment()">+ Record Payment</button></h3></div>`;
+            if (dbData.users.filter(u => u.role === 'pupil').length > 0) {
+                h += `<div class="section-card"><h3>📊 Pupil Balances</h3><div class="table-responsive"><table><thead><tr><th>Pupil</th><th>Class</th><th>Required</th><th>Paid</th><th>Balance</th><th>Actions</th></tr></thead><tbody>`;
+                dbData.users.filter(u => u.role === 'pupil').forEach(p => {
+                    const totalReq = fees.filter(f => f.class === 'All' || f.class === p.class).reduce((s, f) => s + f.amount, 0);
+                    const totalPd = dbData.payments.filter(x => x.pupilId === p.id && x.status === 'Paid').reduce((s, x) => s + x.amount, 0);
+                    const bal = totalReq - totalPd;
+                    h += `<tr><td>${p.name}</td><td>${p.class || '-'}</td><td>$${totalReq}</td><td>$${totalPd}</td><td style="color:${bal > 0 ? 'var(--red)' : 'var(--success)'}"><strong>$${bal > 0 ? bal : 0}</strong></td><td><button class="btn btn-xs btn-success" onclick="recordPayment('${p.id}')">💵 Pay</button></td></tr>`;
+                });
+                h += `</tbody></table></div></div>`;
+            }
+            return h;
+        }
+
+        function renderPupilsTable(dbData) {
+            let pupils = dbData.users.filter(u => u.role === 'pupil');
+            if (pupilSearch) { const q = pupilSearch.toLowerCase(); pupils = pupils.filter(p => p.name.toLowerCase().includes(q) || p.username.includes(q) || (p.class || '').toLowerCase().includes(q)); }
+            const total = pupils.length, tp = Math.ceil(total / PAGE_SIZE), st = pupilPage * PAGE_SIZE, pp = pupils.slice(st, st + PAGE_SIZE);
+            let h = `<div class="section-card"><h3>👨‍🎓 Pupils (${total})<span class="card-actions"><input type="text" class="search-box" placeholder="🔍 Search..." value="${pupilSearch}" onchange="pupilSearch=this.value;pupilPage=0;switchTab('pupils')"><button class="btn btn-sm btn-danger" onclick="showAddUser('pupil')">+ Add</button>${total > 0 ? `<button class="btn btn-sm btn-warning" onclick="dropAllPupils()">🗑️ Drop All</button>` : ''}</span></h3>`;
+            if (pupilSearch && total > 0) h += `<div class="danger-zone"><h4>⚠️ Danger Zone</h4><p>${total} pupils match "${pupilSearch}"</p><button class="btn btn-danger btn-sm" onclick="dropSearchedPupils('${pupilSearch}')">🗑️ Drop These</button></div>`;
+            h += `<div class="table-responsive"><table><thead><tr><th>#</th><th>Name</th><th>Username</th><th>Class</th><th>Actions</th></tr></thead><tbody>`;
+            if (pp.length === 0) h += '<tr><td colspan="5">No pupils added yet. Click "+ Add" to create pupil accounts.</td></tr>';
+            else pp.forEach((p, i) => { h += `<tr><td>${st + i + 1}</td><td>${p.name}</td><td>${p.username}</td><td>${p.class || '<span style="color:red;">Unassigned</span>'}</td><td><button class="btn btn-xs btn-danger" onclick="editUser('${p.id}')">✏️</button> <button class="btn btn-xs btn-danger" onclick="dropPupil('${p.id}')">🗑️</button> ${dbData.feeStructure && dbData.feeStructure.length > 0 ? `<button class="btn btn-xs btn-success" onclick="recordPayment('${p.id}')">💵</button>` : ''}</td></tr>`; });
+            h += `</tbody></table></div>`;
+            if (tp > 1) { h += '<div class="pagination">'; for (let i = Math.max(0, pupilPage - 2); i < Math.min(tp, pupilPage + 3); i++) h += `<button class="${i === pupilPage ? 'active' : ''}" onclick="pupilPage=${i};switchTab('pupils')">${i + 1}</button>`; h += `<span>Page ${pupilPage + 1}/${tp}</span></div>`; }
+            return h + '</div>';
+        }
+
+        function renderTeachersTable(dbData) {
+            let teachers = dbData.users.filter(u => u.role === 'teacher');
+            if (teacherSearch) { const q = teacherSearch.toLowerCase(); teachers = teachers.filter(t => t.name.toLowerCase().includes(q) || t.username.includes(q)); }
+            const total = teachers.length, tp = Math.ceil(total / PAGE_SIZE), st = teacherPage * PAGE_SIZE, pt = teachers.slice(st, st + PAGE_SIZE);
+            let h = `<div class="section-card"><h3>👩‍🏫 Teachers (${total})<span class="card-actions"><input type="text" class="search-box" placeholder="🔍 Search..." value="${teacherSearch}" onchange="teacherSearch=this.value;teacherPage=0;switchTab('teachers')"><button class="btn btn-sm btn-danger" onclick="showAddUser('teacher')">+ Add</button>${total > 0 ? `<button class="btn btn-sm btn-warning" onclick="dropAllTeachers()">🗑️ Drop All</button>` : ''}</span></h3><div class="table-responsive"><table><thead><tr><th>#</th><th>Name</th><th>Username</th><th>Subjects</th><th>Actions</th></tr></thead><tbody>`;
+            if (pt.length === 0) h += '<tr><td colspan="5">No teachers added yet. Click "+ Add" to create teacher accounts.</td></tr>';
+            else pt.forEach((t, i) => { h += `<tr><td>${st + i + 1}</td><td>${t.name}</td><td>${t.username}</td><td>${(t.subjects || []).map(s => `<span class="tag">${s}</span>`).join(' ') || '-'}</td><td><button class="btn btn-xs btn-danger" onclick="editUser('${t.id}')">✏️</button> <button class="btn btn-xs btn-danger" onclick="dropTeacher('${t.id}')">🗑️ Drop</button> <button class="btn btn-xs btn-warning" onclick="resetPass('${t.id}')">🔑</button></td></tr>`; });
+            h += `</tbody></table></div>`;
+            if (tp > 1) { h += '<div class="pagination">'; for (let i = Math.max(0, teacherPage - 1); i < Math.min(tp, teacherPage + 2); i++) h += `<button class="${i === teacherPage ? 'active' : ''}" onclick="teacherPage=${i};switchTab('teachers')">${i + 1}</button>`; h += `<span>Page ${teacherPage + 1}/${tp}</span></div>`; }
+            return h + '</div>';
+        }
+
+        function renderClassesTable(dbData) {
+            let h = `<div class="section-card"><h3>🗂️ Classes <button class="btn btn-sm btn-danger" onclick="addClass()">+ Add</button></h3><div class="table-responsive"><table><thead><tr><th>Class</th><th>Students</th><th>Actions</th></tr></thead><tbody>`;
+            dbData.classes.forEach(c => { const cnt = dbData.users.filter(u => u.class === c).length; h += `<tr><td><strong>${c}</strong></td><td>${cnt}</td><td><button class="btn btn-xs btn-danger" onclick="editClass('${c}')">✏️</button> <button class="btn btn-xs btn-danger" onclick="dropClass('${c}')">🗑️ Drop</button> ${cnt > 0 ? `<button class="btn btn-xs btn-warning" onclick="dropPupilsInClass('${c}')">🗑️ Pupils</button>` : ''}</td></tr>`; });
+            if (dbData.classes.length === 0) h += '<tr><td colspan="3">No classes yet. Click "+ Add" to create classes.</td></tr>';
+            return h + `</tbody></table></div>${dbData.classes.length > 0 ? `<div class="danger-zone"><h4>⚠️ Bulk</h4><button class="btn btn-danger btn-sm" onclick="dropAllClasses()">🗑️ All Classes</button> <button class="btn btn-danger btn-sm" onclick="dropAllPupils()">🗑️ All Pupils</button></div>` : ''}</div>`;
+        }
+
+        // Drop functions
+        async function dropPupil(id) { const d = await getDB(); const u = d.users.find(x => x.id === id); if (!u || !confirm(`⚠️ Drop "${u.name}"?`)) return; d.users = d.users.filter(x => x.id !== id); d.cas = d.cas.filter(x => x.pupilId !== id); d.payments = d.payments.filter(x => x.pupilId !== id); await saveDB(d); switchTab('pupils'); toast(`🗑️ Dropped: ${u.name}`); }
+        async function dropTeacher(id) { const d = await getDB(); const u = d.users.find(x => x.id === id); if (!u || !confirm(`⚠️ Drop "${u.name}"?`)) return; d.users = d.users.filter(x => x.id !== id); await saveDB(d); switchTab('teachers'); toast(`🗑️ Dropped: ${u.name}`); }
+        async function dropAllPupils() { const d = await getDB(); const c = d.users.filter(u => u.role === 'pupil').length; if (!c) return toast('No pupils.', 'error'); if (!confirm(`⚠️⚠️ DROP ALL ${c} PUPILS?`) || prompt('Type "DROPALL":') !== 'DROPALL') return; const ids = d.users.filter(u => u.role === 'pupil').map(u => u.id); d.users = d.users.filter(u => u.role !== 'pupil'); d.cas = d.cas.filter(x => !ids.includes(x.pupilId)); d.payments = d.payments.filter(p => !ids.includes(p.pupilId)); await saveDB(d); pupilPage = 0; switchTab('pupils'); toast(`🗑️ ${c} dropped!`); }
+        async function dropAllTeachers() { const d = await getDB(); const c = d.users.filter(u => u.role === 'teacher').length; if (!c) return toast('No teachers.', 'error'); if (!confirm(`⚠️ Drop all ${c} teachers?`)) return; d.users = d.users.filter(u => u.role !== 'teacher'); await saveDB(d); teacherPage = 0; switchTab('teachers'); toast(`🗑️ ${c} dropped!`); }
+        async function dropSearchedPupils(q) { const d = await getDB(); const m = d.users.filter(u => u.role === 'pupil' && (u.name.toLowerCase().includes(q) || u.username.includes(q))); if (!m.length) return toast('No matches.', 'error'); if (!confirm(`⚠️ Drop ${m.length} matching?`)) return; const ids = m.map(u => u.id); d.users = d.users.filter(u => !ids.includes(u.id)); d.cas = d.cas.filter(x => !ids.includes(x.pupilId)); d.payments = d.payments.filter(p => !ids.includes(p.pupilId)); await saveDB(d); pupilSearch = ''; pupilPage = 0; switchTab('pupils'); toast(`🗑️ ${m.length} dropped!`); }
+        async function dropPupilsInClass(c) { const d = await getDB(); const p = d.users.filter(u => u.role === 'pupil' && u.class === c); if (!p.length) return toast(`No pupils in ${c}.`, 'error'); if (!confirm(`⚠️ Drop ${p.length} in ${c}?`)) return; const ids = p.map(u => u.id); d.users = d.users.filter(u => !ids.includes(u.id)); d.cas = d.cas.filter(x => !ids.includes(x.pupilId)); d.payments = d.payments.filter(p => !ids.includes(p.pupilId)); await saveDB(d); pupilPage = 0; switchTab('pupils'); toast(`🗑️ ${p.length} from ${c}!`); }
+        async function dropClass(c) { const d = await getDB(); if (!confirm(`⚠️ Drop class "${c}"?`)) return; d.classes = d.classes.filter(x => x !== c); await saveDB(d); switchTab('classes'); toast(`🗑️ Dropped: ${c}`); }
+        async function dropAllClasses() { const d = await getDB(); if (!d.classes.length) return toast('No classes.', 'error'); if (!confirm(`⚠️⚠️ ALL classes?`) || prompt('Type "DROPCLASSES":') !== 'DROPCLASSES') return; d.classes = []; d.timetables = []; await saveDB(d); switchTab('classes'); toast('🗑️ All dropped!'); }
+
+        // CRUD functions (same as original but using saveDB)
+        function showAddUser(r) { const m = document.getElementById('dynamicModal'); getDB().then(d => { m.innerHTML = `<div class="modal modal-lg"><button class="modal-close" onclick="closeModal()">✕</button><h2>Add ${r}</h2><form onsubmit="addUser(event,'${r}')"><div class="form-row"><div class="form-group"><label>Name</label><input type="text" id="newName" required></div><div class="form-group"><label>Username</label><input type="text" id="newUser" required></div></div><div class="form-row"><div class="form-group"><label>Password</label><input type="text" id="newPass" value="password123" required></div><div class="form-group"><label>Email</label><input type="email" id="newEmail" required></div></div><div class="form-row"><div class="form-group"><label>Class</label><select id="newClass">${d.classes.length > 0 ? d.classes.map(c => `<option>${c}</option>`).join('') : '<option value="">No classes - add classes first</option>'}</select></div>${r === 'teacher' ? `<div class="form-group"><label>Subjects</label><div class="checkbox-group">${d.subjects.length > 0 ? d.subjects.map(s => `<label><input type="checkbox" value="${s}" class="subjCheck"> ${s}</label>`).join('') : '<p style="color:red;">No subjects yet</p>'}</div></div>` : ''}</div><button class="btn btn-danger btn-full">💾 Save</button></form></div>`; m.classList.add('active'); }); }
+        async function addUser(e, r) { e.preventDefault(); const d = await getDB(); const un = document.getElementById('newUser').value.trim().toLowerCase(); if (d.users.find(u => u.username === un)) { toast('❌ Username exists!', 'error'); return; } let s = []; if (r === 'teacher') document.querySelectorAll('.subjCheck:checked').forEach(cb => s.push(cb.value)); d.users.push({ id: 'u' + Date.now(), username: un, password: document.getElementById('newPass').value, role: r, name: document.getElementById('newName').value, email: document.getElementById('newEmail').value, class: document.getElementById('newClass').value, subjects: s, status: 'active', createdAt: new Date().toISOString().split('T')[0] }); await saveDB(d); closeModal(); updateStats(d); switchTab(r === 'pupil' ? 'pupils' : 'teachers'); toast(`✅ Added! Login: <b>${un}/${document.getElementById('newPass').value}</b>`); }
+        async function editUser(id) { const d = await getDB(); const u = d.users.find(x => x.id === id); if (!u) return; const m = document.getElementById('dynamicModal'); m.innerHTML = `<div class="modal modal-lg"><button class="modal-close" onclick="closeModal()">✕</button><h2>Edit ${u.name}</h2><form onsubmit="saveEdit(event,'${id}')"><div class="form-row"><div class="form-group"><label>Name</label><input type="text" id="edName" value="${u.name}" required></div><div class="form-group"><label>Email</label><input type="email" id="edEmail" value="${u.email}" required></div></div><div class="form-row"><div class="form-group"><label>Class</label><select id="edClass">${d.classes.map(c => `<option ${c === u.class ? 'selected' : ''}>${c}</option>`).join('') || '<option>No classes</option>'}</select></div>${u.role === 'teacher' ? `<div class="form-group"><label>Subjects</label><div class="checkbox-group">${d.subjects.map(s => `<label><input type="checkbox" value="${s}" class="subjCheck" ${(u.subjects || []).includes(s) ? 'checked' : ''}> ${s}</label>`).join('') || 'No subjects'}</div></div>` : ''}</div><button class="btn btn-danger btn-full">💾 Update</button></form></div>`; m.classList.add('active'); }
+        async function saveEdit(e, id) { e.preventDefault(); const d = await getDB(); const u = d.users.find(x => x.id === id); if (!u) return; u.name = document.getElementById('edName').value; u.email = document.getElementById('edEmail').value; u.class = document.getElementById('edClass').value; if (u.role === 'teacher') { u.subjects = []; document.querySelectorAll('.subjCheck:checked').forEach(cb => u.subjects.push(cb.value)); } await saveDB(d); closeModal(); switchTab(currentTab); toast('✅ Updated!'); }
+        async function resetPass(id) { const d = await getDB(); const u = d.users.find(x => x.id === id); if (!u) return; const np = prompt('New password:', 'password123'); if (np) { u.password = np; await saveDB(d); switchTab(currentTab); toast(`🔑 New: <b>${np}</b>`); } }
+        async function viewReport(pid) { const d = await getDB(); const p = d.users.find(u => u.id === pid); if (!p) return; const m = document.getElementById('dynamicModal'); m.innerHTML = `<div class="modal modal-xl"><button class="modal-close" onclick="closeModal()">✕</button>${generateReport(d, p)}</div>`; m.classList.add('active'); }
+
+        // Fee Management
+        function showAddFee() { const m = document.getElementById('dynamicModal'); getDB().then(d => { m.innerHTML = `<div class="modal"><button class="modal-close" onclick="closeModal()">✕</button><h2>💰 Add Fee</h2><form onsubmit="addFee(event)"><div class="form-group"><label>Description</label><input type="text" id="feeDesc" required></div><div class="form-row"><div class="form-group"><label>Amount ($)</label><input type="number" id="feeAmt" min="1" required></div><div class="form-group"><label>Term</label><select id="feeTerm"><option>Term 1</option><option>Term 2</option><option>Term 3</option></select></div></div><div class="form-group"><label>Class</label><select id="feeClass"><option value="All">All Classes</option>${d.classes.map(c => `<option>${c}</option>`).join('')}</select></div><button class="btn btn-danger btn-full">💾 Save</button></form></div>`; m.classList.add('active'); }); }
+        async function addFee(e) { e.preventDefault(); const d = await getDB(); if (!d.feeStructure) d.feeStructure = []; d.feeStructure.push({ id: 'fee' + Date.now(), description: document.getElementById('feeDesc').value, amount: parseInt(document.getElementById('feeAmt').value), term: document.getElementById('feeTerm').value, class: document.getElementById('feeClass').value }); await saveDB(d); closeModal(); switchTab('fees'); toast('✅ Fee added!'); }
+        async function editFee(id) { const d = await getDB(); const f = (d.feeStructure || []).find(x => x.id === id); if (!f) return; const m = document.getElementById('dynamicModal'); m.innerHTML = `<div class="modal"><button class="modal-close" onclick="closeModal()">✕</button><h2>✏️ Edit Fee</h2><form onsubmit="saveFee(event,'${id}')"><div class="form-group"><label>Description</label><input type="text" id="feeDesc" value="${f.description}" required></div><div class="form-row"><div class="form-group"><label>Amount ($)</label><input type="number" id="feeAmt" value="${f.amount}" min="1" required></div><div class="form-group"><label>Term</label><select id="feeTerm">${['Term 1', 'Term 2', 'Term 3'].map(t => `<option ${t === f.term ? 'selected' : ''}>${t}</option>`).join('')}</select></div></div><button class="btn btn-danger btn-full">💾 Update</button></form></div>`; m.classList.add('active'); }
+        async function saveFee(e, id) { e.preventDefault(); const d = await getDB(); const f = (d.feeStructure || []).find(x => x.id === id); if (!f) return; f.description = document.getElementById('feeDesc').value; f.amount = parseInt(document.getElementById('feeAmt').value); f.term = document.getElementById('feeTerm').value; await saveDB(d); closeModal(); switchTab('fees'); toast('✅ Updated!'); }
+        async function dropFee(id) { if (!confirm('Drop fee?')) return; const d = await getDB(); d.feeStructure = (d.feeStructure || []).filter(x => x.id !== id); await saveDB(d); switchTab('fees'); toast('🗑️ Dropped!'); }
+
+        function showAddPayment() { const m = document.getElementById('dynamicModal'); getDB().then(d => { m.innerHTML = `<div class="modal"><button class="modal-close" onclick="closeModal()">✕</button><h2>💳 Record Payment</h2><form onsubmit="addPayment(event)"><div class="form-group"><label>Pupil</label><select id="payPupil" required>${d.users.filter(u => u.role === 'pupil').map(p => `<option value="${p.id}">${p.name} (${p.class || 'No class'})</option>`).join('') || '<option>No pupils yet</option>'}</select></div><div class="form-row"><div class="form-group"><label>Amount ($)</label><input type="number" id="payAmt" min="1" required></div><div class="form-group"><label>Status</label><select id="payStatus"><option>Paid</option><option>Pending</option></select></div></div><div class="form-group"><label>Description</label><input type="text" id="payDesc" value="School Fees" required></div><button class="btn btn-danger btn-full">💾 Record</button></form></div>`; m.classList.add('active'); }); }
+        async function addPayment(e) { e.preventDefault(); const d = await getDB(); d.payments.push({ id: 'p' + Date.now(), pupilId: document.getElementById('payPupil').value, amount: parseInt(document.getElementById('payAmt').value), description: document.getElementById('payDesc').value, date: new Date().toISOString().split('T')[0], status: document.getElementById('payStatus').value }); await saveDB(d); closeModal(); switchTab('fees'); toast('✅ Payment recorded!'); }
+        async function recordPayment(pid) { const d = await getDB(); const p = d.users.find(u => u.id === pid); if (!p) return; const m = document.getElementById('dynamicModal'); m.innerHTML = `<div class="modal"><button class="modal-close" onclick="closeModal()">✕</button><h2>💳 Payment for ${p.name}</h2><form onsubmit="addPupilPayment(event,'${pid}')"><div class="form-row"><div class="form-group"><label>Amount ($)</label><input type="number" id="payAmt" min="1" required></div><div class="form-group"><label>Status</label><select id="payStatus"><option>Paid</option><option>Pending</option></select></div></div><div class="form-group"><label>Description</label><input type="text" id="payDesc" value="School Fees" required></div><button class="btn btn-danger btn-full">💾 Record</button></form></div>`; m.classList.add('active'); }
+        async function addPupilPayment(e, pid) { e.preventDefault(); const d = await getDB(); d.payments.push({ id: 'p' + Date.now(), pupilId: pid, amount: parseInt(document.getElementById('payAmt').value), description: document.getElementById('payDesc').value, date: new Date().toISOString().split('T')[0], status: document.getElementById('payStatus').value }); await saveDB(d); closeModal(); switchTab('fees'); toast('✅ Payment recorded!'); }
+
+        function showAddPost() { const m = document.getElementById('dynamicModal'); m.innerHTML = `<div class="modal modal-xl"><button class="modal-close" onclick="closeModal()">✕</button><h2>📢 New Post</h2><form onsubmit="addPost(event)"><div class="form-group"><label>Title</label><input type="text" id="pTitle" required></div><div class="form-group"><label>Content</label><textarea id="pContent" rows="4" required></textarea></div><button class="btn btn-danger btn-full">📢 Publish</button></form></div>`; m.classList.add('active'); }
+        async function addPost(e) { e.preventDefault(); const d = await getDB(); d.homePosts.push({ id: 'hp' + Date.now(), title: document.getElementById('pTitle').value, content: document.getElementById('pContent').value, image: '', files: [], date: new Date().toISOString().split('T')[0], author: currentUser.username }); await saveDB(d); closeModal(); switchTab('homeposts'); toast('📢 Published!'); }
+        async function editPost(id) { const d = await getDB(); const p = d.homePosts.find(x => x.id === id); if (!p) return; const m = document.getElementById('dynamicModal'); m.innerHTML = `<div class="modal modal-xl"><button class="modal-close" onclick="closeModal()">✕</button><h2>✏️ Edit</h2><form onsubmit="saveEP(event,'${id}')"><div class="form-group"><label>Title</label><input type="text" id="pTitle" value="${p.title}" required></div><div class="form-group"><label>Content</label><textarea id="pContent" rows="4" required>${p.content}</textarea></div><button class="btn btn-danger btn-full">💾 Update</button></form></div>`; m.classList.add('active'); }
+        async function saveEP(e, id) { e.preventDefault(); const d = await getDB(); const p = d.homePosts.find(x => x.id === id); if (!p) return; p.title = document.getElementById('pTitle').value; p.content = document.getElementById('pContent').value; await saveDB(d); closeModal(); switchTab('homeposts'); toast('✅ Updated!'); }
+        async function deletePost(id) { if (!confirm('Drop?')) return; const d = await getDB(); d.homePosts = d.homePosts.filter(x => x.id !== id); await saveDB(d); switchTab('homeposts'); toast('🗑️ Dropped!'); }
+
+        async function addClass() { const n = prompt('New class name (e.g., Form 1, Grade 10):'); if (n) { const d = await getDB(); if (d.classes.includes(n)) { toast('❌ Class already exists!', 'error'); return; } d.classes.push(n); await saveDB(d); switchTab('classes'); toast('✅ Added: ' + n); } }
+        async function editClass(o) { const n = prompt('Edit class name:', o); if (n && n !== o) { const d = await getDB(); const i = d.classes.indexOf(o); if (i >= 0) d.classes[i] = n; d.users.filter(u => u.class === o).forEach(u => u.class = n); await saveDB(d); switchTab('classes'); toast('✅ Updated!'); } }
+        async function addSubject() { const n = prompt('New subject (e.g., Mathematics):'); if (n) { const d = await getDB(); if (d.subjects.includes(n)) { toast('❌ Subject already exists!', 'error'); return; } d.subjects.push(n); await saveDB(d); switchTab('subjects'); toast('✅ Added: ' + n); } }
+        async function addDept() { const n = prompt('New department (e.g., Science):'); if (n) { const d = await getDB(); if (d.departments.includes(n)) { toast('❌ Department already exists!', 'error'); return; } d.departments.push(n); await saveDB(d); switchTab('subjects'); toast('✅ Added: ' + n); } }
+        async function dropItem(f, v) { if (!confirm(`Drop "${v}"?`)) return; const d = await getDB(); d[f] = d[f].filter(x => x !== v); await saveDB(d); switchTab('subjects'); toast('🗑️ Dropped!'); }
+
+        async function showAddTT() { const d = await getDB(); if (d.classes.length === 0) { toast('❌ Add classes first!', 'error'); return; } const m = document.getElementById('dynamicModal'); m.innerHTML = `<div class="modal modal-lg"><button class="modal-close" onclick="closeModal()">✕</button><h2>📅 Add Timetable</h2><form onsubmit="addTT(event)"><div class="form-row"><div class="form-group"><label>Class</label><select id="ttClass">${d.classes.map(c => `<option>${c}</option>`).join('')}</select></div><div class="form-group"><label>Day</label><select id="ttDay">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].map(x => `<option>${x}</option>`).join('')}</select></div></div><div class="form-row"><div class="form-group"><label>Time</label><select id="ttSlot">${['8:00-9:00', '9:00-10:00', '10:00-11:00', '11:00-12:00'].map(x => `<option>${x}</option>`).join('')}</select></div><div class="form-group"><label>Subject</label><select id="ttSubject">${d.subjects.map(s => `<option>${s}</option>`).join('') || '<option>No subjects</option>'}</select></div></div><button class="btn btn-danger btn-full">💾 Save</button></form></div>`; m.classList.add('active'); }
+        async function addTT(e) { e.preventDefault(); const d = await getDB(); d.timetables.push({ id: 'tt' + Date.now(), class: document.getElementById('ttClass').value, type: 'pupil', day: document.getElementById('ttDay').value, timeSlot: document.getElementById('ttSlot').value, subject: document.getElementById('ttSubject').value, teacherId: '', fileUrl: '' }); await saveDB(d); closeModal(); switchTab('timetable'); toast('✅ Added!'); }
+
+        async function uploadCA(e) { e.preventDefault(); const d = await getDB(); const t1 = parseInt(document.getElementById('caTest1').value), t2 = parseInt(document.getElementById('caTest2').value); d.cas.push({ id: 'ca' + Date.now(), pupilId: document.getElementById('caPupil').value, subject: document.getElementById('caSubject').value, term: document.getElementById('caTerm').value, test1: t1, test2: t2, total: t1 + t2, class: currentUser.class, uploadedBy: currentUser.id, date: new Date().toISOString().split('T')[0] }); await saveDB(d); switchTab('uploadCA'); toast(`✅ Total: ${t1 + t2}/40`); }
+        async function uploadMat(e) { e.preventDefault(); const d = await getDB(); d.materials.push({ id: 'm' + Date.now(), title: document.getElementById('matTitle').value, subject: document.getElementById('matSubject').value, class: document.getElementById('matClass').value, type: 'link', url: document.getElementById('matLink').value || '#', uploadedBy: currentUser.id, date: new Date().toISOString().split('T')[0] }); await saveDB(d); switchTab('uploadMaterial'); toast('📤 Uploaded!'); }
+
+        async function handleCSVUpload(e) { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = async ev => { const lines = ev.target.result.split('\n').filter(l => l.trim()); const d = await getDB(); let a = 0, s = 0; for (let i = 1; i < lines.length; i++) { const c = lines[i].split(',').map(x => x.trim()); if (c.length >= 6) { const un = c[1].toLowerCase(); if (d.users.find(u => u.username === un)) { s++; continue; } let subj = []; if (c[6] && c[6].includes(';')) subj = c[6].split(';').map(x => x.trim()); d.users.push({ id: 'u' + Date.now() + i, name: c[0], username: un, password: c[2], role: c[3], email: c[4], class: c[5], subjects: subj, status: c[7] || 'active', createdAt: new Date().toISOString().split('T')[0] }); a++; } } await saveDB(d); updateStats(d); document.getElementById('csvPreview').innerHTML = `<p style="color:var(--success);">✅ ${a} imported | ${s} skipped | Total: ${d.users.length}</p>`; toast(`✅ ${a} users!`); }; r.readAsText(f); }
+
+        function closeModal() { const m = document.getElementById('dynamicModal'); m.classList.remove('active'); m.innerHTML = ''; }
+        
+        async function logout() {
+            currentUser = null; currentTab = 'dashboard';
+            const c = document.getElementById('dashContainer'); c.innerHTML = ''; c.classList.remove('active'); c.style.display = 'none';
+            document.getElementById('publicHome').style.display = 'block'; document.getElementById('mainNav').style.display = 'flex';
+            const d = await getDB(); updateStats(d); window.scrollTo(0, 0); toast('👋 Logged out!');
+        }
+        function goHome() { if (currentUser) logout(); document.getElementById('publicHome').style.display = 'block'; window.scrollTo(0, 0); }
+
+        document.getElementById('loginModal').addEventListener('click', function(e) { if (e.target === this) closeLogin(); });
+        document.getElementById('dynamicModal').addEventListener('click', function(e) { if (e.target === this) closeModal(); });
+        document.addEventListener('keydown', function(e) { if (e.key === 'Escape') { closeLogin(); closeModal(); closeMobileMenu(); closeAllSidebars(); } });
+
+        (async function init() {
+            const d = await getDB();
+            updateStats(d);
+            console.log('🦏 RedRhino Portal - Supabase Ready');
+            console.log('🔑 Default login: admin / admin123');
+            console.log('📋 Setup: Classes → Subjects → Depts → Teachers → Pupils → Fees');
+            console.log('☁️ Using Supabase for real-time sync');
+        })();
+    </script>
+</body>
+</html>
